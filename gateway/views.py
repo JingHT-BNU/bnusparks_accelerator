@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 import uuid
@@ -128,9 +129,13 @@ def _safe_target(target_path):
 
 
 def _storage_name(material_id, target_path):
-    """by-id 链接带扩展名，供 Nginx 从内部 URI 后缀推导 Content-Type。"""
+    """by-id 链接带扩展名，供 Nginx 从内部 URI 后缀推导 Content-Type。
+
+    必须与公网 authorize 的扩展名规则一致（ASCII、1–10 位），否则两边算出的
+    链接名不同，校内会 404 后回退公网。
+    """
     ext = Path(target_path).suffix.lower().lstrip(".")
-    if not ext or not ext.isalnum() or len(ext) > 10:
+    if not re.fullmatch(r"[a-z0-9]{1,10}", ext or ""):
         ext = ""
     return f"{material_id}{('.' + ext) if ext else ''}"
 
