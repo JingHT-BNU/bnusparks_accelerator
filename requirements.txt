@@ -1,0 +1,5 @@
+# Gateway only. The public BNU Sparks site keeps its own requirements.
+Django>=5.2,<6.0
+gunicorn>=22.0
+Pillow>=10.0
+tencentcloud-sdk-python>=3.0

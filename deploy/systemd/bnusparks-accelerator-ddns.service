@@ -1,0 +1,11 @@
+[Unit]
+Description=BNU Sparks DNSPod DDNS update
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=orangepi
+Group=orangepi
+EnvironmentFile=/etc/bnusparks-accelerator/accelerator.env
+ExecStart=/opt/bnusparks-accelerator/venv/bin/python /opt/bnusparks-accelerator/agent/ddns.py

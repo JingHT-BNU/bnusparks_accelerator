@@ -1,0 +1,10 @@
+[Unit]
+Description=BNU Sparks campus cache eviction
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=orangepi
+Group=orangepi
+EnvironmentFile=/etc/bnusparks-accelerator/accelerator.env
+ExecStart=/opt/bnusparks-accelerator/venv/bin/python /opt/bnusparks-accelerator/agent/cache.py

@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew BNU Sparks campus TLS certificate
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/bnusparks-accelerator/accelerator.env
+ExecStart=/opt/bnusparks-accelerator/agent/ssl_renew.sh

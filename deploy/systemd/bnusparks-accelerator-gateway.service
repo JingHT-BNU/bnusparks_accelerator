@@ -1,0 +1,20 @@
+[Unit]
+Description=BNU Sparks campus upload gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=orangepi
+Group=orangepi
+WorkingDirectory=/opt/bnusparks-accelerator
+EnvironmentFile=/etc/bnusparks-accelerator/accelerator.env
+Environment=DJANGO_SETTINGS_MODULE=gateway.settings
+UMask=0022
+ExecStart=/opt/bnusparks-accelerator/venv/bin/gunicorn gateway.wsgi:application \
+    --bind 127.0.0.1:8010 --workers 2 --timeout 120 --access-logfile - --error-logfile -
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
