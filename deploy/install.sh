@@ -56,6 +56,8 @@ for key, value in replacements.items():
 dst.write_text(text, encoding="utf-8")
 PY
 ln -sfn /etc/nginx/sites-available/bnu.jort.top /etc/nginx/sites-enabled/bnu.jort.top
+chown root:www-data /etc/nginx/sites-available/bnu.jort.top
+chmod 640 /etc/nginx/sites-available/bnu.jort.top
 
 # Install systemd units.
 cp "$APP_DIR"/deploy/systemd/*.service "$APP_DIR"/deploy/systemd/*.timer /etc/systemd/system/
