@@ -28,6 +28,7 @@ id "$SERVICE_USER" >/dev/null 2>&1 || { echo "user $SERVICE_USER missing" >&2; e
 
 mkdir -p "$APP_DIR" "$ENV_DIR" /srv/bnusparks/materials /srv/bnusparks/by-id /var/lib/bnusparks-accelerator
 cp -a gateway agent deploy requirements.txt env.example "$APP_DIR"/
+chmod +x "$APP_DIR"/agent/*.sh
 python3 -m venv "$APP_DIR/venv"
 "$APP_DIR/venv/bin/pip" install --upgrade pip
 "$APP_DIR/venv/bin/pip" install -r "$APP_DIR/requirements.txt"
