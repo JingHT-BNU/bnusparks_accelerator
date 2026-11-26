@@ -41,7 +41,7 @@ def local_ip(interface):
     )
     for token in output.split():
         if token.count(".") == 3:
-            return token
+            return token.split("/", 1)[0]
     raise RuntimeError(f"接口 {interface} 没有 IPv4 地址")
 
 

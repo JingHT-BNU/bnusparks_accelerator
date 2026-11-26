@@ -34,6 +34,10 @@ MEDIA_ROOT = Path(
     os.environ.get("BNUSPARKS_ACCELERATOR_MEDIA_ROOT", BASE_DIR / "data" / "materials")
 )
 MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
+ACCELERATOR_BY_ID = Path(
+    os.environ.get("BNUSPARKS_ACCELERATOR_BY_ID", MEDIA_ROOT.parent / "by-id")
+)
+ACCELERATOR_BY_ID.mkdir(parents=True, exist_ok=True)
 
 MAX_UPLOAD_FILE_SIZE = int(
     os.environ.get("MAX_UPLOAD_FILE_SIZE", 50 * 1024 * 1024)

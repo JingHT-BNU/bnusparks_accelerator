@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import urllib.error
 import urllib.request
 import uuid
@@ -126,6 +127,22 @@ def _safe_target(target_path):
     return target
 
 
+def _ensure_by_id(material_id, target_path):
+    """Make the just-uploaded campus file immediately downloadable via /f/. """
+    if not material_id:
+        return
+    by_id = Path(settings.ACCELERATOR_BY_ID)
+    by_id.mkdir(parents=True, exist_ok=True)
+    target = (Path(settings.MEDIA_ROOT) / target_path).resolve()
+    link = by_id / str(material_id)
+    rel = os.path.relpath(target, by_id)
+    if link.is_symlink() and os.readlink(link) == rel:
+        return
+    if link.exists() or link.is_symlink():
+        link.unlink()
+    link.symlink_to(rel)
+
+
 def _sha256(path):
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
@@ -219,5 +236,10 @@ def upload(request):
             status if 400 <= status < 500 else 502,
             request,
         )
+
+    try:
+        _ensure_by_id((completed.get("data") or {}).get("id"), target_path)
+    except OSError:
+        pass
 
     return _json(completed, status=200, request=request)
