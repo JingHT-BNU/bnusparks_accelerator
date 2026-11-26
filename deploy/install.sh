@@ -38,6 +38,10 @@ set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
 set +a
+# 鉴权子请求按域名访问公网主站，需要 nginx 运行期 DNS。
+DNS_RESOLVERS="${DNS_RESOLVERS:-$(awk '/^nameserver/{print $2}' /etc/resolv.conf | tr '\n' ' ')}"
+DNS_RESOLVERS="${DNS_RESOLVERS:-1.1.1.1 8.8.8.8}"
+export DNS_RESOLVERS
 python3 - "$APP_DIR/deploy/nginx/bnu.jort.top.conf" "/etc/nginx/sites-available/bnu.jort.top" <<'PY'
 import os
 import sys
@@ -50,6 +54,7 @@ replacements = {
     "__CERT_DIR__": os.environ.get("CERT_DIR", "/etc/bnusparks-accelerator/certs"),
     "__PUBLIC_BASE_URL__": os.environ.get("BNUSPARKS_PUBLIC_BASE_URL", "https://bnusparks.cn").rstrip("/"),
     "__INTERNAL_SECRET__": os.environ.get("BNUSPARKS_ACCELERATOR_SECRET", ""),
+    "__DNS_RESOLVERS__": os.environ.get("DNS_RESOLVERS", "1.1.1.1 8.8.8.8").strip(),
 }
 for key, value in replacements.items():
     text = text.replace(key, value)

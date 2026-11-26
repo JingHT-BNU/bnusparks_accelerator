@@ -127,6 +127,14 @@ def _safe_target(target_path):
     return target
 
 
+def _storage_name(material_id, target_path):
+    """by-id 链接带扩展名，供 Nginx 从内部 URI 后缀推导 Content-Type。"""
+    ext = Path(target_path).suffix.lower().lstrip(".")
+    if not ext or not ext.isalnum() or len(ext) > 10:
+        ext = ""
+    return f"{material_id}{('.' + ext) if ext else ''}"
+
+
 def _ensure_by_id(material_id, target_path):
     """Make the just-uploaded campus file immediately downloadable via /f/. """
     if not material_id:
@@ -134,12 +142,15 @@ def _ensure_by_id(material_id, target_path):
     by_id = Path(settings.ACCELERATOR_BY_ID)
     by_id.mkdir(parents=True, exist_ok=True)
     target = (Path(settings.MEDIA_ROOT) / target_path).resolve()
-    link = by_id / str(material_id)
+    link = by_id / _storage_name(material_id, target_path)
     rel = os.path.relpath(target, by_id)
     if link.is_symlink() and os.readlink(link) == rel:
         return
-    if link.exists() or link.is_symlink():
-        link.unlink()
+    # 迁移旧版无扩展名链接，避免同一资料留下两份指向。
+    for pattern in (str(material_id), f"{material_id}.*"):
+        for stale in by_id.glob(pattern):
+            if stale.exists() or stale.is_symlink():
+                stale.unlink()
     link.symlink_to(rel)
 
 

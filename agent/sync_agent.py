@@ -253,30 +253,45 @@ def http_upload(task_id, material_id, local, total_bytes):
         connection.close()
 
 
+def storage_name(material_id, file_path):
+    """by-id 存储名带扩展名：Nginx 由内部 URI 后缀推导 Content-Type。
+
+    不带扩展名时 Nginx 只能给 application/octet-stream，配合 nosniff 后
+    浏览器不会内联渲染 PDF/图片。
+    """
+    ext = Path(file_path).suffix.lower().lstrip(".")
+    if not re.fullmatch(r"[a-z0-9]{1,10}", ext or ""):
+        ext = ""
+    return f"{material_id}{('.' + ext) if ext else ''}"
+
+
+def _clear_links(material_id):
+    for pattern in (str(material_id), f"{material_id}.*"):
+        for stale in BY_ID.glob(pattern):
+            try:
+                if stale.exists() or stale.is_symlink():
+                    stale.unlink()
+            except OSError:
+                pass
+
+
 def ensure_link(material_id, file_path):
     BY_ID.mkdir(parents=True, exist_ok=True)
-    link = BY_ID / str(material_id)
     target = MEDIA_ROOT / file_path
     if not target.is_file():
-        if link.exists() or link.is_symlink():
-            link.unlink()
+        _clear_links(material_id)
         return False
+    link = BY_ID / storage_name(material_id, file_path)
     rel = os.path.relpath(target, BY_ID)
     if link.is_symlink() and os.readlink(link) == rel:
         return True
-    if link.exists() or link.is_symlink():
-        link.unlink()
+    _clear_links(material_id)
     link.symlink_to(rel)
     return True
 
 
 def remove_link(material_id):
-    link = BY_ID / str(material_id)
-    try:
-        if link.exists() or link.is_symlink():
-            link.unlink()
-    except OSError:
-        pass
+    _clear_links(material_id)
 
 
 def process_tasks():
@@ -389,6 +404,7 @@ def reconcile():
     rows = payload.get("rows") or []
     evicted = load_evicted()
     expected = set()
+    expected_links = set()
     expected_paths = set()
     repaired = 0
     for row in rows:
@@ -397,6 +413,7 @@ def reconcile():
         if not material_id or not path:
             continue
         expected.add(str(material_id))
+        expected_links.add(storage_name(material_id, path))
         expected_paths.add((MEDIA_ROOT / path).resolve())
         if row.get("file_on_campus"):
             if ensure_link(material_id, path):
@@ -428,7 +445,8 @@ def reconcile():
     save_evicted(evicted)
     if BY_ID.is_dir():
         for link in BY_ID.iterdir():
-            if link.name not in expected:
+            # 链接名是 <id>.<ext>（无扩展名时是 <id>）。
+            if link.name not in expected_links:
                 try:
                     link.unlink()
                 except OSError:

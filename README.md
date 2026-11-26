@@ -21,13 +21,17 @@
 ```text
 浏览器（校内） -> https://bnu.jort.top
   /healthz, /api/files/upload/ -> gateway 127.0.0.1:8010
-  /f/<ticket> -> auth_request 回公网 -> /srv/bnusparks/by-id/<file_id>
-  本地缺文件 -> 302 公网 /api/files/<id>/download/?aticket=<ticket>
+  /f/<ticket> -> auth_request 回公网 -> /srv/bnusparks/by-id/<id>.<ext>
+  /f/<ticket>/preview.<ext> -> 同上，但 Content-Disposition: inline
+  本地缺文件 -> 302 公网 /api/files/<id>/download/?aticket=<ticket>&<args>
 
 agent -> 公网 SSE 任务通知 + 持久任务表
 agent -> 公网内部文件接口（HTTP，默认；无需公网 SSH）
      或 rsync over SSH（BNUSPARKS_TRANSFER_MODE=rsync）
 ```
+
+`by-id` 链接名带扩展名：Nginx 由内部 URI 后缀决定 `Content-Type`，这是浏览器
+内联渲染 PDF/图片的前提；无扩展名会退回 `application/octet-stream`。
 
 ## 安装
 

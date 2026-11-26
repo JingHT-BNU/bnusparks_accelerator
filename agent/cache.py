@@ -126,12 +126,14 @@ def main():
         if removed >= need:
             break
         path = MEDIA_ROOT / row["file_path"]
-        link = BY_ID / str(row["id"])
         print(f"{'would remove' if args.dry_run else 'remove'} material={row['id']} size={size} path={row['file_path']}")
         if not args.dry_run:
             try:
-                if link.exists() or link.is_symlink():
-                    link.unlink()
+                # by-id 链接带扩展名（42.pdf）；兼容旧版无扩展名链接。
+                for pattern in (str(row["id"]), f"{row['id']}.*"):
+                    for link in BY_ID.glob(pattern):
+                        if link.exists() or link.is_symlink():
+                            link.unlink()
                 path.unlink()
             except OSError as exc:
                 print(f"  failed: {exc}")

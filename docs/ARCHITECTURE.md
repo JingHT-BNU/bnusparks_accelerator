@@ -3,13 +3,18 @@
 ```text
 浏览器（校内） -> https://bnu.jort.top（校内 Nginx/HTTPS）
   /healthz、/api/files/upload/ -> gateway 127.0.0.1:8010
-  /f/<ticket> -> auth_request 回公网 -> /srv/bnusparks/by-id/<file_id>
-  本地缺文件 -> 302 公网 /api/files/<id>/download/?aticket=<ticket>
+  /f/<ticket> -> auth_request 回公网 -> /srv/bnusparks/by-id/<id>.<ext>
+  /f/<ticket>/preview.<ext> -> 同一文件，inline 返回（PDF/图片预览）
+  本地缺文件 -> 302 公网 /api/files/<id>/download/?aticket=<ticket>&<args>
 
 agent -> 公网 SSE 任务通知 + MaterialSyncTask 持久任务表
       -> HTTP 内部文件接口（默认，校内主动出站）
       -> 或 rsync over SSH（环境变量切换）
 ```
+
+鉴权响应里的 `X-Accel-Storage-Name`（如 `42.pdf`）指向 `by-id` 链接。链接名
+必须带真实扩展名，Nginx 才能按内部 URI 后缀返回 `application/pdf` 等类型；
+无扩展名时只能给 `octet-stream`，配合 `nosniff` 浏览器不会内联渲染。
 
 公网保持唯一数据库与审核入口；本仓库不保存业务数据库、用户会话或主站签名密钥。
 
