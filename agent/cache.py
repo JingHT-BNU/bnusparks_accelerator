@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""校内文件缓存淘汰（只删除公网已有完整副本的 synced 文件）。
+"""校内文件缓存淘汰（校内副本都是公网文件的镜像，可安全淘汰）。
 
 安全规则：
-- 绝不动 campus_to_public 尚未同步完成的唯一副本；
 - 不动正在传输/待同步/错误状态；
+- 不动未过审资料；
 - 不动置顶文件和最近 N 天上传文件；
 - 优先删除访问时间最久、下载量最低的大文件；
 - 删除前先移除 by-id 映射，已有 Nginx 打开句柄仍可完成当前请求。
@@ -94,7 +94,7 @@ def main():
             continue
         size = path.stat().st_size
         total += size
-        if not row.get("file_on_public") or row.get("sync_state") != "synced":
+        if row.get("sync_state") != "synced":
             protected += 1
             continue
         if row.get("review_status") != "approved":

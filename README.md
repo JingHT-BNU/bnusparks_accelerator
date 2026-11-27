@@ -1,37 +1,43 @@
-# BNU Sparks 校内文件加速站
+# BNU Sparks 校内文件加速节点
 
-香橙派（Ubuntu 22.04 / aarch64）上的校内文件网关与同步 agent。公网主站仍是
-唯一数据库、审核入口和权威文件源；本仓库只保存文件镜像、上传网关和同步状态。
+香橙派（Ubuntu 22.04 / aarch64）上的只读文件镜像与同步 agent。公网主站是唯一
+数据库、审核入口和权威文件源；本仓库只负责把**已过审资料**镜像到校内，用于校园
+局域网下载加速。
+
+- 上传：全部直连主站（保留主站的 EXIF 剥离、占位码转正和审核规则）。
+- 预览：全部在主站完成。
+- 下载：主站可达时前端自动换用校内票据；本地缺文件时 302 回主站，配额只计一次。
 
 ## 组件
 
 | 目录 | 作用 |
 |---|---|
-| `gateway/` | 无业务数据库的 Django 上传网关（gunicorn :8010） |
-| `agent/sync_agent.py` | SSE + HTTP（默认）或 rsync 同步 agent |
-| `agent/cache.py` | 磁盘上限淘汰（只删公网已有副本的 synced 文件） |
+| `agent/sync_agent.py` | 轮询任务、下载并校验文件、维护 `by-id`、manifest 对账与孤儿清理 |
+| `agent/cache.py` | 磁盘上限淘汰（校内副本都可从公网重新拉取） |
 | `agent/ddns.py` | 腾讯云 DNSPod DDNS（仅 IP 变化时调用 API） |
 | `agent/ssl_setup.sh` | acme.sh DNS-01 申请/部署 `bnu.jort.top` 证书 |
-| `deploy/nginx/` | 校内 Nginx 站点模板 |
-| `deploy/systemd/` | gateway/agent/cache/DDNS/cert 服务与定时器 |
-| `deploy/install.sh` | 香橙派一键安装 |
+| `deploy/nginx/` | 校内 Nginx 站点模板（健康探测 + 下载票据） |
+| `deploy/systemd/` | agent / cache / DDNS / cert 服务与定时器 |
+| `deploy/install.sh` | 香橙派安装脚本 |
 
 ## 架构
 
 ```text
 浏览器（校内） -> https://bnu.jort.top
-  /healthz, /api/files/upload/ -> gateway 127.0.0.1:8010
+  /healthz -> 固定 JSON（带 CORS / PNA 头）
   /f/<ticket> -> auth_request 回公网 -> /srv/bnusparks/by-id/<id>.<ext>
-  /f/<ticket>/preview.<ext> -> 同上，但 Content-Disposition: inline
-  本地缺文件 -> 302 公网 /api/files/<id>/download/?aticket=<ticket>&<args>
+    本地缺文件 -> 302 公网 /api/files/<id>/download/?aticket=<ticket>
 
-agent -> 公网 SSE 任务通知 + 持久任务表
-agent -> 公网内部文件接口（HTTP，默认；无需公网 SSH）
-     或 rsync over SSH（BNUSPARKS_TRANSFER_MODE=rsync）
+agent -> 每 10 秒轮询 /api/internal/accelerator/tasks/
+      -> 下载 /api/internal/accelerator/files/<id>/source/
+      -> 上报 SHA-256，定期按 manifest 对账并清理孤儿副本
 ```
 
-`by-id` 链接名带扩展名：Nginx 由内部 URI 后缀决定 `Content-Type`，这是浏览器
-内联渲染 PDF/图片的前提；无扩展名会退回 `application/octet-stream`。
+`/healthz` 返回 `{"ok": true, "service": "bnusparks-accelerator"}`。主站用该
+标识区分真正的加速站和校园网 Captive Portal（后者会用 200 HTML 冒充成功）。
+
+`by-id` 链接名带扩展名（如 `42.pdf`），Nginx 才能按内部 URI 后缀给出正确的
+`Content-Type`。
 
 ## 安装
 
@@ -42,27 +48,26 @@ sudo git clone git@github.com:JingHT-BNU/bnusparks_accelerator.git /opt/bnuspark
 cd /opt/bnusparks-accelerator-src
 sudo cp env.example /etc/bnusparks-accelerator/accelerator.env
 sudo chmod 600 /etc/bnusparks-accelerator/accelerator.env
-# 编辑 env：公网内部密钥、Tencent SecretId/Key、SSH 目标、域名等
+# 编辑 env：公网地址、共享密钥、域名、DDNS/证书配置
 sudo bash deploy/install.sh
 ```
 
-`install.sh` 会安装 nginx/venv/依赖、渲染 Nginx、申请证书、启动服务。
+`install.sh` 会安装 nginx/venv/依赖、渲染 Nginx、申请证书并启动服务。
 
 ## 必需配置
 
 - 公网 `.env`：`BNUSPARKS_ACCELERATOR_URL=https://bnu.jort.top` 与共享
   `BNUSPARKS_ACCELERATOR_SECRET`。
-- DNSPod：`bnu` A 记录指向香橙派私网 IP；`_acme-challenge.bnu` 由 acme.sh
-  通过腾讯云 API 自动创建。
-- 公网 Nginx：只允许校内来源访问 `/api/internal/`，CSP `connect-src` 加入
+- DNSPod：`bnu` A 记录指向校内节点地址；`_acme-challenge.bnu` 由 acme.sh 通过
+  腾讯云 API 自动创建。
+- 公网 Nginx：只允许校内出口访问 `/api/internal/`，CSP `connect-src` 加入
   `https://bnu.jort.top`。
-- 校内 SSH：agent 需要能免密 rsync 到公网主机的材料目录（建议 WireGuard +
-  受限账号）。
+- 校内 Nginx：只暴露 `/healthz`、`/f/`，其余 404。
 
 ## 运维
 
 ```bash
-systemctl status bnusparks-accelerator-gateway bnusparks-accelerator-agent nginx
+systemctl status bnusparks-accelerator-agent nginx
 journalctl -u bnusparks-accelerator-agent -f
 /opt/bnusparks-accelerator/venv/bin/python /opt/bnusparks-accelerator/agent/ddns.py --dry-run
 /opt/bnusparks-accelerator/venv/bin/python /opt/bnusparks-accelerator/agent/cache.py --dry-run
@@ -70,12 +75,12 @@ journalctl -u bnusparks-accelerator-agent -f
 
 - 证书：acme.sh 自动续期；`bnusparks-accelerator-cert.timer` 每日兜底。
 - DDNS：每 5 分钟检查本机 IP，仅在变化时调用 DNSPod。
-- 缓存：每日淘汰非热门已同步文件；写入 `.accelerator-evicted.json` 防止回补。
-- 未同步的 `campus_to_public` 文件永远不会被淘汰。
+- 缓存：每日按磁盘上限淘汰；淘汰的文件会在需要时重新从公网拉取。
+- 孤儿清理：manifest 中消失超过 1 小时的副本会被自动删除，避免目录改码/删除
+  留下旧文件。
 
 ## 安全
 
 - 不在本仓库保存任何密钥；`/etc/bnusparks-accelerator/accelerator.env` 权限 600。
 - 公网内部接口必须同时有网络层来源限制与 `X-Accelerator-Secret`。
-- 校内 Nginx 只暴露 `/f/`、`/healthz`、`/api/files/upload/`，其余 404。
 - 客户端不能传文件路径；`by-id` 只由 agent 维护。

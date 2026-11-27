@@ -22,12 +22,12 @@ chmod 600 "$ENV_FILE"
 
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
-  nginx python3 python3-venv python3-pip rsync curl openssl ca-certificates cron
+  nginx python3 python3-venv python3-pip curl openssl ca-certificates cron
 
 id "$SERVICE_USER" >/dev/null 2>&1 || { echo "user $SERVICE_USER missing" >&2; exit 3; }
 
 mkdir -p "$APP_DIR" "$ENV_DIR" /srv/bnusparks/materials /srv/bnusparks/by-id /var/lib/bnusparks-accelerator
-cp -a gateway agent deploy requirements.txt env.example "$APP_DIR"/
+cp -a agent deploy requirements.txt env.example "$APP_DIR"/
 chmod 755 "$APP_DIR"/agent/*.sh
 python3 -m venv "$APP_DIR/venv"
 "$APP_DIR/venv/bin/pip" install --upgrade pip
@@ -77,7 +77,6 @@ nginx -t
 systemctl enable nginx
 systemctl restart nginx
 
-systemctl enable --now bnusparks-accelerator-gateway.service
 systemctl enable --now bnusparks-accelerator-agent.service
 systemctl enable --now bnusparks-accelerator-ddns.timer
 systemctl enable --now bnusparks-accelerator-cache.timer
@@ -85,5 +84,5 @@ systemctl enable --now bnusparks-accelerator-cert.timer
 systemctl start bnusparks-accelerator-ddns.service || true
 
 echo "installed. Check:"
-echo "  systemctl status bnusparks-accelerator-gateway agent nginx"
+echo "  systemctl status bnusparks-accelerator-agent nginx"
 echo "  curl -I https://$DOMAIN/healthz"

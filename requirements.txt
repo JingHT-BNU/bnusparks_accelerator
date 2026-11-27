@@ -1,5 +1,2 @@
-# Gateway only. The public BNU Sparks site keeps its own requirements.
-Django>=5.2,<6.0
-gunicorn>=22.0
-Pillow>=10.0
+# 校内节点只运行下载镜像 agent 与 DDNS 脚本；不需要 Django/gunicorn/Pillow。
 tencentcloud-sdk-python>=3.0
