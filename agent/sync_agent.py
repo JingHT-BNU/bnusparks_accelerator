@@ -472,7 +472,12 @@ def main():
         process_tasks()
         reconcile()
         return 0
-    reconcile()
+    # 首次对账失败（公网未启用、校园网未认证等）不应让进程退出并被 systemd
+    # 反复重启；进入主循环后每轮都会重试。
+    try:
+        reconcile()
+    except Exception as exc:
+        log(f"initial reconcile failed: {exc}")
     run_forever()
     return 0
 
