@@ -46,13 +46,19 @@ python3 - "$APP_DIR/deploy/nginx/bnu.jort.top.conf" "/etc/nginx/sites-available/
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 src, dst = Path(sys.argv[1]), Path(sys.argv[2])
 text = src.read_text(encoding="utf-8")
+public_base = os.environ.get("BNUSPARKS_PUBLIC_BASE_URL", "https://bnusparks.cn").rstrip("/")
+# 固定来源 IP（如 WireGuard 隧道）时把内部地址指向隧道 IP；默认仍走公网域名。
+internal_base = (os.environ.get("BNUSPARKS_PUBLIC_INTERNAL_URL") or public_base).rstrip("/")
 replacements = {
     "__SERVER_NAME__": os.environ.get("ACCELERATOR_DOMAIN", "bnu.jort.top"),
     "__CERT_DIR__": os.environ.get("CERT_DIR", "/etc/bnusparks-accelerator/certs"),
-    "__PUBLIC_BASE_URL__": os.environ.get("BNUSPARKS_PUBLIC_BASE_URL", "https://bnusparks.cn").rstrip("/"),
+    "__PUBLIC_BASE_URL__": public_base,
+    "__PUBLIC_HOST__": urlsplit(public_base).hostname or "",
+    "__INTERNAL_BASE_URL__": internal_base,
     "__INTERNAL_SECRET__": os.environ.get("BNUSPARKS_ACCELERATOR_SECRET", ""),
     "__DNS_RESOLVERS__": os.environ.get("DNS_RESOLVERS", "1.1.1.1 8.8.8.8").strip(),
 }

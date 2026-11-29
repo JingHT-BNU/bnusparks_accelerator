@@ -64,6 +64,36 @@ sudo bash deploy/install.sh
   `https://bnu.jort.top`。
 - 校内 Nginx：只暴露 `/healthz`、`/f/`，其余 404。
 
+### 固定来源 IP（WireGuard）
+
+校园网出口 IP 会变动，建议用 WireGuard 让节点以固定隧道地址访问主站：
+
+```ini
+# /etc/wireguard/wg0.conf（客户端）
+[Interface]
+Address = 10.66.0.2/32
+PrivateKey = <节点私钥>
+
+[Peer]
+PublicKey = <主站服务端公钥>
+Endpoint = <主站公网地址>:51820
+AllowedIPs = 10.66.0.1/32
+PersistentKeepalive = 25
+```
+
+同时设置：
+
+```bash
+# 让 agent 的域名请求走隧道（也为 Nginx 兜底）
+echo '10.66.0.1 bnusparks.cn www.bnusparks.cn' >> /etc/hosts
+# 让 Nginx 鉴权子请求直接访问隧道 IP，避免运行期 DNS 解析绕回公网出口
+# /etc/bnusparks-accelerator/accelerator.env
+BNUSPARKS_PUBLIC_INTERNAL_URL="https://10.66.0.1"
+```
+
+`AllowedIPs` 只放服务端隧道 IP；不要把 `Endpoint` 公网 IP 放进 `AllowedIPs`，
+否则会形成隧道死循环。
+
 ## 运维
 
 ```bash
